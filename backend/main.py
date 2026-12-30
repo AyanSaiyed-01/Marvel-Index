@@ -167,3 +167,34 @@ def add_reference(
         "year": ref.year,
         "why": ref.why_read_or_watch,
     }
+
+WEIGHTS = {"power": 0.35, "strength": 0.25, "intelligence": 0.25, "speed": 0.15}
+
+@app.get("/battle")
+def battle(a: int, b: int, db: Session = Depends(get_db)):
+    fighters = [db.get(Character, a), db.get(Character, b)]
+    if not all(fighters):
+        raise HTTPException(status_code=404, detail="Character not found")
+    x, y = fighters
+    scores = [round(sum((getattr(c, k) or 0) * w for k, w in WEIGHTS.items()), 1) for c in fighters]
+    teams = sorted({t.name for t in x.teams} & {t.name for t in y.teams})
+    media = sorted(
+        {r.title for r in x.references if r.media_type != "comic"}
+        & {r.title for r in y.references if r.media_type != "comic"}
+    )
+    if scores[0] == scores[1]:
+        winner, readout = None, f"Dead heat: {x.name} and {y.name} are evenly matched."
+    else:
+        win, lose = (x, y) if scores[0] > scores[1] else (y, x)
+        gaps = {k: (getattr(win, k) or 0) - (getattr(lose, k) or 0) for k in WEIGHTS}
+        best, worst = max(gaps, key=gaps.get), min(gaps, key=gaps.get)
+        readout = f"{win.name} takes it by {abs(scores[0] - scores[1]):.1f} points."
+        if gaps[best] > 0:
+            readout += f" The biggest edge is {best} (+{gaps[best]})."
+        if gaps[worst] < 0:
+            readout += f" {lose.name}'s best opening is {worst} (+{-gaps[worst]})."
+        brief = (lose.story_tldr or "").split(". ")[0].rstrip(".")
+        if brief:
+            readout += f" Opponent file: {brief}."
+        winner = win.id
+    return {"scores": scores, "winner": winner, "shared_teams": teams, "shared_media": media, "readout": readout}

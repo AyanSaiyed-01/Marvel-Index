@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
+import Intro from "./intro";
+import { parseQuery } from "./parse";
+import { SquadDock, Fusion, CanonDrawer, Redacted, stored } from "./tactics";
+import { Versus, Graph, ThemeFx, Hud, yearOf } from "./features";
 
 const THEMES = [
   { id: "stark", label: "STARK" },
   { id: "doom", label: "DOOMSDAY" },
   { id: "asgard", label: "ASGARD" },
   { id: "wakanda", label: "WAKANDA" },
+  { id: "ultron", label: "ULTRON" },
 ];
 
 const API_BASE = "http://127.0.0.1:8000";
@@ -88,108 +93,6 @@ function StatBar({ label, value, color }) {
   );
 }
 
-function MarvelIntro({ onComplete }) {
-  const playerRef = useRef(null);
-  const containerRef = useRef(null);
-  const [muted, setMuted] = useState(true);
-  const [exiting, setExiting] = useState(false);
-
-  const finishIntro = () => {
-    setExiting(true);
-    setTimeout(() => onComplete(), 550);
-  };
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape" || e.key === " ") {
-        e.preventDefault();
-        finishIntro();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    let player;
-    const initPlayer = () => {
-      if (!containerRef.current || !window.YT || !window.YT.Player) return;
-      player = new window.YT.Player(containerRef.current, {
-        videoId: "4XaKrbwtNu0",
-        playerVars: {
-          start: 26,
-          autoplay: 1,
-          mute: 1,
-          controls: 0,
-          modestbranding: 1,
-          rel: 0,
-          playsinline: 1,
-          disablekb: 1,
-          fs: 0,
-        },
-        events: {
-          onReady: (e) => {
-            playerRef.current = e.target;
-            e.target.playVideo();
-          },
-          onStateChange: (e) => {
-            if (e.data === 0) {
-              finishIntro();
-            }
-          },
-        },
-      });
-    };
-
-    if (window.YT && window.YT.Player) {
-      initPlayer();
-    } else {
-      const prevCallback = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (prevCallback) prevCallback();
-        initPlayer();
-      };
-      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
-        const tag = document.createElement("script");
-        tag.src = "https://www.youtube.com/iframe_api";
-        document.body.appendChild(tag);
-      }
-    }
-
-    return () => {
-      if (player && player.destroy) player.destroy();
-    };
-  }, []);
-
-  const toggleMute = () => {
-    if (!playerRef.current) return;
-    if (muted) {
-      playerRef.current.unMute();
-      playerRef.current.setVolume(100);
-      setMuted(false);
-    } else {
-      playerRef.current.mute();
-      setMuted(true);
-    }
-  };
-
-  return (
-    <div className={`yt-intro-overlay ${exiting ? "exit" : ""}`}>
-      <div className="yt-intro-frame">
-        <div ref={containerRef} />
-      </div>
-      <div className="yt-intro-controls">
-        <button className="intro-ctrl-btn" onClick={toggleMute}>
-          {muted ? "🔇 UNMUTE" : "🔊 MUTE"}
-        </button>
-        <button className="intro-ctrl-btn skip" onClick={finishIntro}>
-          SKIP INTRO ▸
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   const [characters, setCharacters] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -212,8 +115,8 @@ export default function App() {
   const [savingRef, setSavingRef] = useState(false);
   const [showIntro, setShowIntro] = useState(true);
   const [theme, setTheme] = useState(() => localStorage.getItem("mi-theme") || "stark");
-  const [sfxEnabled, setSfxEnabled] = useState(() => localStorage.getItem("mi-sfx") !== "off");
-useEffect(() => {
+
+  useEffect(() => {
     localStorage.setItem("mi-theme", theme);
   }, [theme]);
 
@@ -232,6 +135,35 @@ useEffect(() => {
     loadMovies();
   }, []);
 
+  const [all, setAll] = useState([]);
+  const [allTeams, setAllTeams] = useState([]);
+  const [squad, setSquad] = useState(() => stored("mi-squad"));
+  const [fusePicks, setFusePicks] = useState([]);
+  const [drawer, setDrawer] = useState(false);
+  const cmd = parseQuery(search, allTeams, all);
+
+  const loadAll = () => fetch(`${API_BASE}/characters?limit=400`).then((r) => r.json()).then(setAll).catch(() => {});
+  useEffect(() => {
+    loadAll();
+    fetch(`${API_BASE}/teams?limit=1000`).then((r) => r.json()).then(setAllTeams).catch(() => {});
+  }, []);
+  useEffect(() => localStorage.setItem("mi-squad", JSON.stringify(squad)), [squad]);
+
+  const toggleSquad = (char) =>
+    setSquad((q) => (q.some((c) => c.id === char.id) ? q.filter((c) => c.id !== char.id) : q.length < 6 ? [...q, char] : q));
+  const toggleFuse = (char) =>
+    setFusePicks((p) => (p.some((c) => c.id === char.id) ? p.filter((c) => c.id !== char.id) : [...p, char].slice(-2)));
+
+  const listen = () => {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) return alert("Voice input is not supported in this browser.");
+    const rec = new Speech();
+    rec.lang = "en-US";
+    rec.onresult = (e) => handleSearch(e.results[0][0].transcript.replace(/[.?!]$/, ""));
+    rec.onerror = () => alert("Could not hear you. Check microphone permission and try again.");
+    rec.start();
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -241,9 +173,11 @@ useEffect(() => {
     params.set("limit", "400");
     if (selectedTeam) params.set("team", selectedTeam);
     if (selectedMovie) params.set("movie", selectedMovie);
-    if (search.trim()) params.set("search", search.trim());
+    if (search.trim() && !cmd) params.set("search", search.trim());
     if (alignment) params.set("alignment", alignment);
     if (sortBy) params.set("sort_by", sortBy);
+
+    if (cmd) Object.entries(cmd.params).forEach(([k, v]) => params.set(k, v));
 
     fetch(`${API_BASE}/characters?${params.toString()}`, {
       signal: controller.signal,
@@ -264,7 +198,61 @@ useEffect(() => {
       });
 
     return () => controller.abort();
-  }, [selectedTeam, selectedMovie, search, alignment, sortBy]);
+  }, [selectedTeam, selectedMovie, search, alignment, sortBy, all, allTeams]);
+
+  useEffect(() => {
+    if (!activeChar) return;
+    const onKey = (e) => e.key === "Escape" && setActiveChar(null);
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [activeChar]);
+
+  const [picks, setPicks] = useState([]);
+  const [graphView, setGraphView] = useState(false);
+  const [year, setYear] = useState(2026);
+  const [snapped, setSnapped] = useState(() => new Set());
+  const [symbiote, setSymbiote] = useState(false);
+  const [doomPin, setDoomPin] = useState(false);
+
+  useEffect(() => {
+    if (!symbiote) return;
+    const t = setTimeout(() => setSymbiote(false), 15000);
+    return () => clearTimeout(t);
+  }, [symbiote]);
+
+  const matched = characters.filter((c) => {
+    const k = cmd?.params.sort_by, y = yearOf(c);
+    if (cmd?.than && !((c.stats[k] || 0) > (cmd.than.stats[k] || 0))) return false;
+    if (!cmd?.era) return true;
+    const [word, n] = cmd.era;
+    return y !== null && (word === "before" ? y < n : word === "after" ? y > n : y >= n);
+  });
+  const inEra = year === 2026 ? matched : matched.filter((c) => yearOf(c) && yearOf(c) <= year);
+  const shown = doomPin
+    ? [...inEra].sort((a, b) => (b.name === "Doctor Doom") - (a.name === "Doctor Doom"))
+    : inEra;
+
+  const handleSearch = (value) => {
+    if (!["SNAP", "SYMBIOTE", "DOOM"].includes(value)) return setSearch(value);
+    setSearch("");
+    if (value === "SNAP") {
+      const ids = shown.map((c) => c.id).sort(() => Math.random() - 0.5);
+      setSnapped(new Set(ids.slice(0, Math.floor(ids.length / 2))));
+    }
+    if (value === "SYMBIOTE") setSymbiote(true);
+    if (value === "DOOM") {
+      clearAllFilters();
+      setTheme("doom");
+      setDoomPin(true);
+    }
+  };
+
+  const toggleVersus = (char) =>
+    setPicks((p) => (p.some((c) => c.id === char.id) ? p.filter((c) => c.id !== char.id) : [...p, char].slice(-2)));
 
   const handleCardMove = (e) => {
     const card = e.currentTarget;
@@ -337,11 +325,16 @@ useEffect(() => {
     setSelectedTeam("");
     setAlignment("");
     setSearch("");
+    setYear(2026);
+    setSnapped(new Set());
+    setSymbiote(false);
+    setDoomPin(false);
   };
 
   return (
-    <div className="hud-shell" data-theme={theme}>
-      {showIntro && <MarvelIntro onComplete={() => setShowIntro(false)} />}
+    <div className={`hud-shell ${symbiote ? "symbiote" : ""}`} data-theme={theme}>
+      <ThemeFx theme={theme} />
+      {showIntro && <Intro onComplete={() => setShowIntro(false)} />}
       <div className="hud-grid-bg" />
       <div className="hud-scanlines" />
 
@@ -377,14 +370,16 @@ useEffect(() => {
               MARVEL<span>INDEX</span>
             </h1>
           </div>
+          <div className="orbit" aria-hidden="true" />
           <div className="search-wrap">
             <input
               type="text"
               placeholder="QUERY // hero, alias, or real name..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearch(e.target.value)}
               className="search-input"
             />
+            <button className="mic" onClick={listen}>Voice command</button>
             {search && (
               <button className="clear-btn" onClick={() => setSearch("")}>
                 ×
@@ -392,6 +387,8 @@ useEffect(() => {
             )}
           </div>
         </header>
+
+        <Hud list={shown} />
 
         <div className="controls-row">
           <div className="align-filters">
@@ -410,7 +407,7 @@ useEffect(() => {
               </button>
             ))}
 
-            {(selectedMovie || selectedTeam || alignment || search) && (
+            {(selectedMovie || selectedTeam || alignment || search || year < 2026 || snapped.size > 0 || symbiote || doomPin) && (
               <button className="pill reset-pill" onClick={clearAllFilters}>
                 ✕ RESET
               </button>
@@ -418,6 +415,9 @@ useEffect(() => {
           </div>
 
           <div className="right-controls">
+            <button className={`mode-btn ${graphView ? "active" : ""}`} onClick={() => setGraphView(!graphView)}>
+              {graphView ? "Show grid" : "Show network"}
+            </button>
             <div className="mode-switch">
               <button
                 className={`mode-btn ${filterMode === "movies" ? "active" : ""}`}
@@ -435,6 +435,7 @@ useEffect(() => {
 
             <select
               className="sort-select"
+              aria-label="Sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
             >
@@ -509,16 +510,30 @@ useEffect(() => {
 
         {error && <div className="banner-error">{error}</div>}
 
-        {loading ? (
+        {cmd && <div className="command">Parsed command: {cmd.said.join(", ")}</div>}
+        <button className="pill" onClick={() => { loadAll(); setDrawer(true); }}>Watch and read order</button>
+
+        {!graphView && (
+          <label className="timeline">
+            <span>{year === 2026 ? "All eras" : `Debuted by ${year}: ${inEra.length} dated characters`}</span>
+            <input type="range" min="1960" max="2026" value={year} onChange={(e) => setYear(+e.target.value)} />
+          </label>
+        )}
+
+        {graphView ? (
+          <Graph api={API_BASE} />
+        ) : loading ? (
           <div className="status-text">SCANNING ARCHIVE...</div>
-        ) : characters.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="status-text">NO ENTITIES MATCH CURRENT PARAMETERS.</div>
         ) : (
           <main className="grid">
-            {characters.map((c, idx) => (
+            {shown.map((c, idx) => (
               <article
                 key={c.id}
-                className="card"
+                className={`card ${snapped.has(c.id) ? "snapped" : ""}`}
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && openModal(c)}
                 style={{
                   ...getGlowStyle(c),
                   animationDelay: `${Math.min(idx * 22, 480)}ms`,
@@ -559,11 +574,33 @@ useEffect(() => {
                       </span>
                     )}
                   </div>
+                  <button
+                    className={`vs-btn ${picks.some((p) => p.id === c.id) ? "active" : ""}`}
+                    onClick={(e) => { e.stopPropagation(); toggleVersus(c); }}
+                  >
+                    {picks.some((p) => p.id === c.id) ? "Locked in" : "Versus"}
+                  </button>
+                  <button className={`vs-btn ${fusePicks.some((p) => p.id === c.id) ? "active" : ""}`} onClick={(e) => { e.stopPropagation(); toggleFuse(c); }}>
+                    Fuse
+                  </button>
+                  <button
+                    className={`vs-btn ${squad.some((p) => p.id === c.id) ? "active" : ""}`}
+                    disabled={squad.length >= 6 && !squad.some((p) => p.id === c.id)}
+                    onClick={(e) => { e.stopPropagation(); toggleSquad(c); }}
+                  >
+                    {squad.some((p) => p.id === c.id) ? "In squad" : "Squad"}
+                  </button>
                 </div>
               </article>
             ))}
           </main>
         )}
+
+        {picks.length === 2 && <Versus api={API_BASE} pair={picks} onClose={() => setPicks([])} />}
+
+        <SquadDock squad={squad} onRemove={toggleSquad} />
+        {fusePicks.length === 2 && <Fusion pair={fusePicks} glow={(c) => getGlowStyle(c)["--glow"]} onClose={() => setFusePicks([])} />}
+        {drawer && <CanonDrawer all={all} team={selectedTeam} focus={selectedMovie} onClose={() => setDrawer(false)} />}
 
         {activeChar && (
           <div className="modal-backdrop" onClick={() => setActiveChar(null)}>
@@ -606,7 +643,7 @@ useEffect(() => {
                 </div>
 
                 <h2>{activeChar.name}</h2>
-                <p className="modal-real">{activeChar.full_name}</p>
+                {storyTab === "tldr" && <p className="modal-real">{activeChar.full_name}</p>}
                 <div className="char-feature">
                   <span className="char-feature-label">“{getFeature(activeChar).label}”</span>
                   <span className="char-feature-source">— {getFeature(activeChar).source}</span>
@@ -643,11 +680,11 @@ useEffect(() => {
                       FULL DOSSIER
                     </button>
                   </div>
-                  <p className="story-text">
-                    {storyTab === "tldr"
-                      ? activeChar.story_tldr || "No briefing recorded."
-                      : activeChar.story_deep_dive || "No extended dossier recorded."}
-                  </p>
+                  {storyTab === "tldr" ? (
+                    <p className="story-text">{activeChar.story_tldr || "No briefing recorded."}</p>
+                  ) : (
+                    <Redacted key={activeChar.id} char={activeChar} all={all} />
+                  )}
                 </div>
 
                 <div className="section">

@@ -1,0 +1,41 @@
+.versus { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:14px 70px; width:min(860px,100%); max-height:92vh; overflow:auto; padding:22px; background:#080f1d; border:1px solid var(--line); border-radius:10px; animation:boot .45s var(--ease); }
+.fighter { text-align:center; padding:8px; border:2px solid var(--a); box-shadow:0 0 30px -6px var(--a); animation:in-l .6s var(--ease); }
+.fighter.f1 { border-color:var(--a2); box-shadow:0 0 30px -6px var(--a2); animation-name:in-r; }
+.fighter.winner { box-shadow:0 0 50px #ffd76a; border-color:#ffd76a; }
+.fighter img { width:100%; height:240px; object-fit:cover; object-position:top; }
+.clash { position:absolute; left:50%; top:130px; translate:-50% 0; width:74px; height:74px; display:grid; place-items:center; border-radius:50%; font:700 1.4rem Chakra Petch,sans-serif; background:conic-gradient(var(--a),#080f1d,var(--a2),#080f1d,var(--a)); box-shadow:0 0 40px var(--a); animation:pulse 1s infinite; }
+.duel { grid-column:1/-1; display:grid; gap:10px; }
+.duel-row { display:grid; grid-template-columns:32px 1fr 40px 1fr 32px; gap:8px; align-items:center; text-align:center; font-size:.8rem; }
+.duel-row i { display:flex; height:8px; background:#fff1; }
+.duel-row i:nth-of-type(1) { justify-content:flex-end; }
+.duel-row u { background:var(--a); }
+.duel-row i:nth-of-type(2) u { background:var(--a2); }
+.vs-btn { margin-top:10px; font-size:.75rem; padding:4px 10px; }
+.timeline { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:18px; }
+.timeline input { flex:1; min-width:180px; accent-color:var(--a); }
+.graph svg { width:100%; max-height:80vh; }
+.graph-picks { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.edge { stroke:var(--a); stroke-opacity:.08; }
+.edge.path { stroke:var(--a2); stroke-opacity:1; stroke-width:4; stroke-dasharray:10 5; animation:flow 1s linear infinite; }
+.node { cursor:pointer; fill:var(--a); } .node.lit { fill:var(--a2); }
+.node text { fill:#fff; font-size:17px; pointer-events:none; }
+.fx { position:fixed; inset:0; z-index:60; pointer-events:none; overflow:hidden; }
+.coords { position:absolute; font:600 .7rem Chakra Petch,sans-serif; color:var(--a); white-space:nowrap; }
+[data-theme="stark"] .card:hover::before { content:""; position:absolute; inset:14px; z-index:3; pointer-events:none; --c:var(--a) 0 2px,transparent 2px; background:linear-gradient(var(--c)) 0 0/24px 100%,linear-gradient(90deg,var(--c)) 0 0/100% 24px; border:1px dashed var(--a); border-radius:50%; animation:lock .35s var(--ease); }
+.glitch { position:absolute; inset:0; opacity:0; background:repeating-linear-gradient(transparent 0 6px,#35e08f22 6px 8px); animation:glitch 7s steps(1) infinite; }
+.ember { position:absolute; bottom:-8px; width:4px; height:4px; border-radius:50%; background:#5dffa0; box-shadow:0 0 8px #35e08f; animation:ember 12s linear infinite; }
+.bolt { position:absolute; top:60px; width:100%; height:130px; fill:none; stroke:#cfe6ff; stroke-width:.6; filter:drop-shadow(0 0 10px #6db8ff); animation:flash .8s forwards; }
+.ripple { position:absolute; width:20px; height:20px; margin:-10px; border:2px solid #b58cff; border-radius:50%; box-shadow:0 0 16px #b58cff; animation:ripple .9s ease-out forwards; }
+.card.snapped { pointer-events:none; animation:dust 1.8s forwards!important; }
+.hud-shell.symbiote { --a:#fff; --a2:#777; --bg:#000; }
+.symbiote .card { background:linear-gradient(120deg,#fff,#000 30%,#000 65%,#fff)!important; animation:venom 1.6s ease-in-out infinite; }
+@keyframes in-l { from { translate:-60px 0; opacity:0; } }
+@keyframes in-r { from { translate:60px 0; opacity:0; } }
+@keyframes flow { to { stroke-dashoffset:-15; } }
+@keyframes lock { from { scale:1.4; opacity:0; } }
+@keyframes glitch { 92% { opacity:1; translate:8px 0; } 94% { opacity:.4; translate:-6px 4px; } 96% { opacity:0; } }
+@keyframes ember { to { translate:60px -105vh; opacity:0; } }
+@keyframes flash { 0%,30% { opacity:1; } 15%,100% { opacity:0; } }
+@keyframes ripple { to { scale:14; opacity:0; } }
+@keyframes dust { 0% { mask-image:radial-gradient(#000 60%,transparent 75%); mask-size:8px 8px; } to { opacity:0; filter:blur(8px) sepia(1); translate:80px -40px; mask-image:radial-gradient(#000 10%,transparent 30%); mask-size:8px 8px; } }
+@keyframes venom { 50% { filter:drop-shadow(0 0 16px #fff9); } }
